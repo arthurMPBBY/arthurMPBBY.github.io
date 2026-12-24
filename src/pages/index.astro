@@ -60,12 +60,13 @@ const projects = [
       id="inflacao"
       title={['Sua', 'inflação']}
       text="O IPCA é a média de uma cesta que não é a sua. Monte a sua e veja quanto os preços subiram para você."
-      status={`Protótipo, com dados do IBGE até ${lastMonth}`}
+      status={`Projeto publicado, em Python e SQL. Aqui, dados do IBGE até ${lastMonth}`}
       hint="Cada novelo é um grupo do IPCA, do tamanho do peso dele. Passe o cursor para inflar."
     >
+      <a slot="action" class="button" href={`${github}/sua-inflacao`}>Ver no GitHub</a>
       <Inflation />
       <Fragment slot="notes">
-        <p>A cesta é fixa: as mesmas compras, aos preços de cada mês. Com os pesos oficiais, a conta refaz o IPCA do IBGE, e um teste confere isso toda vez que os dados mudam. <a href={`${source}/inflation.ts`}>Ler o código</a></p>
+        <p>A cesta é fixa: as mesmas compras, aos preços de cada mês. Com os pesos oficiais, a conta refaz o IPCA do IBGE, e um teste confere isso toda vez que os dados mudam. <a href={`${source}/inflation.ts`}>Ler o código desta página</a></p>
         <p>O efeito mostra quanto cada grupo afastou você da média. Pesar mais num grupo só muda o resultado se o preço dele subiu diferente dos outros. As cestas prontas são exemplos meus, não uma pesquisa.</p>
       </Fragment>
     </Project>

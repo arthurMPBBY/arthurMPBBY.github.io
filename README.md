@@ -8,7 +8,7 @@ Nove mil fios em 3D formam um olho. Ao rolar a página você entra pela pupila, 
 
 | Projeto | O que é | Situação |
 | --- | --- | --- |
-| Sua inflação | Compara a sua cesta de gastos com o IPCA | Protótipo, com dados do IBGE |
+| [Sua inflação](https://github.com/arthurMPBBY/sua-inflacao) | Compara a sua cesta de gastos com o IPCA | Publicado, em Python e SQL. A página tem uma versão em TypeScript |
 | Livro de ofertas | O mecanismo que casa compra e venda numa bolsa | Protótipo, com mercado simulado |
 | Sorte ou estratégia | Testa uma regra de compra de dólar contra o acaso e o CDI | Protótipo, com dados do Banco Central |
 | Mil futuros | Mil caminhos possíveis para o mesmo investimento | Protótipo |
