@@ -6,10 +6,15 @@ import ipca from '../src/data/ipca.json' with { type: 'json' };
 const weights = ipca.groups.map((group) => group.weight);
 
 test('com os pesos oficiais, a conta refaz o IPCA do IBGE', () => {
+  // O IBGE publica com duas casas: cada mês carrega um erro de uns 0,003 ponto. Acumulado, ele cresce
+  // com a raiz do número de meses. A folga é de cinco vezes isso, e vale também para os meses que virão.
+  const margin = (month: number, level: number) => 5 * 0.00003 * Math.sqrt(month) * (1 + level);
   for (const months of [12, ipca.official.length]) {
     const { yours, official } = compare(ipca.groups, ipca.official, weights, months);
-    // Em ponto percentual: 0,1 em quase sete anos vem do arredondamento que o IBGE publica.
-    yours.forEach((value, month) => assert.ok(Math.abs(value - official[month]!) < 0.001, `mês ${month}: ${value} e ${official[month]}`));
+    yours.forEach((value, month) => {
+      const difference = Math.abs(value - official[month]!);
+      assert.ok(difference <= margin(month, official[month]!), `mês ${month}: ${value} e ${official[month]}`);
+    });
   }
 });
 
