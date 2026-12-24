@@ -36,7 +36,7 @@ interface View {
 }
 const VIEWS: View[] = [
   { y: 0, pitch: 0, lift: 1.25, lamp: [-2.1, 2.3, 2.5], shadow: 2.8, focus: 5, range: 1.45, swirl: 1.7 },
-  { y: 0.75, pitch: -0.07, lift: 0.95, lamp: [-3.2, 4.6, 4.6], shadow: 4.3, focus: 8, range: 2.3, swirl: 0.7 },
+  { y: 0.75, pitch: -0.07, lift: 1.3, lamp: [-3.2, 4.6, 4.6], shadow: 4.3, focus: 8, range: 2.3, swirl: 0.7 },
   { y: 1.25, pitch: -0.17, lift: 0.2, lamp: [-5.6, 4.2, 1], shadow: 6.6, focus: 8.2, range: 5.2, swirl: 0.35 },
   { y: 2.1, pitch: -0.24, lift: 1.15, lamp: [-3.4, 5.2, 2.6], shadow: 4.2, focus: 8.6, range: 2.4, swirl: -0.6 },
   { y: 0, pitch: 0, lift: 0.9, lamp: [-3.6, 4.6, 5.2], shadow: 4.9, focus: 9, range: 2.6, swirl: 0.55 },
