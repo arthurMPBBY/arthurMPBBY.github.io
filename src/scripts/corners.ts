@@ -10,7 +10,7 @@ export function startCorners(): void {
   const brightness = get<HTMLInputElement>('brightness');
   const windows = [...screen.querySelectorAll<HTMLElement>('[data-window]')];
   // A tela da demonstração é menor que um monitor, por isso o alvo é maior que os 2 px do programa.
-  const detector = new CornerDetector({ triggerSize: 14, dwellMs: 180, rearmDistance: 40, cooldownMs: 700 });
+  const detector = new CornerDetector({ triggerSize: 14, dwellMs: 120, rearmDistance: 40, cooldownMs: 700 });
   let position: { x: number; y: number } | null = null;
   let timer = 0;
   let highest = windows.length;

@@ -87,7 +87,7 @@ export class Director {
   private readonly rotation = new Matrix4();
   private readonly turn = new Matrix4();
   private readonly shadowCamera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 22);
-  private readonly corner = new CornerDetector({ triggerSize: 170, dwellMs: 180, rearmDistance: 280, cooldownMs: 700 });
+  private readonly corner = new CornerDetector({ triggerSize: 170, dwellMs: 120, rearmDistance: 280, cooldownMs: 700 });
   private readonly overview = { openUntil: 0, nextShow: 0, side: 1 };
   private readonly dice: Dice;
   /** A vista atual, misturada entre a forma de onde sai e a de onde chega. */

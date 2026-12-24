@@ -117,21 +117,21 @@ const projects = [
       id="yahcw"
       title={['YAHCW']}
       text="Encoste o mouse no canto da tela e o Windows mostra tudo de uma vez: janelas abertas, brilho do monitor e saída de som."
-      status="Programa publicado, em C#"
+      status="Programa publicado, em Blood"
       hint="Leve o cursor a um canto do monitor e espere um instante."
     >
-      <a slot="action" class="button" href={`${github}/YAHCW`}>Ver no GitHub</a>
+      <a slot="action" class="button" href={`${github}/YAHCW/tree/blood`}>Ver no GitHub</a>
       <Corners />
       <Fragment slot="notes">
-        <p>O difícil não é abrir. É não abrir sem querer. O cursor precisa ficar 180 ms no canto, e o gatilho só rearma depois que ele se afasta. A demonstração usa essa mesma regra.</p>
-        <p>O programa conversa direto com o Windows: DWM para as miniaturas ao vivo, DDC/CI para o brilho físico do monitor e COM para trocar a saída de som. A versão principal é em C#, sem nenhum pacote externo, e estou reescrevendo tudo em <a href={`${github}/YAHCW/tree/blood`}>Blood</a>.</p>
+        <p>O difícil não é abrir. É não abrir sem querer. O cursor precisa ficar 120 ms no canto, e o gatilho só rearma depois que ele se afasta. A demonstração usa essa mesma regra.</p>
+        <p>O programa conversa direto com o Windows: DWM para as miniaturas ao vivo, DDC/CI para o brilho físico do monitor e COM para trocar a saída de som. Começou em C# e foi reescrito em Blood, uma linguagem nova. Virou um arquivo só, de 1,1 MB, e parado usa 7,6 MB de memória, contra 24 MB da versão antiga.</p>
       </Fragment>
     </Project>
 
     <section class="contact" id="contato" data-stage>
       <div class="contact-text">
         <h2 data-mirror>Vamos <br />conversar</h2>
-        <p>Estou indo para o 3º período da UFABC e procuro estágio em análise de dados ou mercado financeiro. Programo em Python, C# e C++.</p>
+        <p>Estou indo para o 3º período da UFABC e procuro estágio em análise de dados ou mercado financeiro. Programo na linguagem que o problema pedir.</p>
         <a class="mail" id="mail" href="mailto:arthurkadri968@gmail.com">arthurkadri968@gmail.com</a>
         <p class="links">
           <button type="button" id="copy-mail">Copiar e-mail</button>
