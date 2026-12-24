@@ -1,0 +1,33 @@
+<div class="book" data-demo id="book" role="group" aria-label="Simulador de livro de ofertas">
+  <div class="ladder">
+    <div class="ladder-head"><span>Preço</span><span>Quantidade</span></div>
+    <div id="asks" class="ladder-side asks"></div>
+    <p class="spread" id="spread"></p>
+    <div id="bids" class="ladder-side bids"></div>
+  </div>
+
+  <form class="ticket" id="ticket">
+    <fieldset class="sides">
+      <legend class="sr">Lado da ordem</legend>
+      <label><input type="radio" name="side" value="buy" checked /><span>Comprar</span></label>
+      <label><input type="radio" name="side" value="sell" /><span>Vender</span></label>
+    </fieldset>
+    <label>Preço limite <input id="price" inputmode="decimal" autocomplete="off" required /></label>
+    <label>Quantidade <input id="quantity" type="number" min="1" max="5000" step="1" value="100" required /></label>
+    <div class="ticket-actions">
+      <button type="submit" class="button">Enviar com limite</button>
+      <button type="button" class="button quiet" id="market-order">Enviar a mercado</button>
+    </div>
+    <p class="message" id="book-message" role="status">Clique em um preço do livro para usá-lo.</p>
+    <dl class="position">
+      <div><dt>Sua posição</dt><dd id="position">0</dd></div>
+      <div><dt>Resultado</dt><dd id="result">R$ 0,00</dd></div>
+    </dl>
+    <div id="my-orders" class="my-orders"></div>
+  </form>
+
+  <div class="tape">
+    <div class="tape-head"><span>Últimos negócios</span><button type="button" id="book-pause">Pausar</button></div>
+    <ol id="tape"></ol>
+  </div>
+</div>

@@ -1,0 +1,103 @@
+---
+import Base from '../layouts/Base.astro';
+import Corners from '../components/Corners.astro';
+import Book from '../components/Book.astro';
+import Futures from '../components/Futures.astro';
+
+const github = 'https://github.com/arthurMPBBY';
+const source = `${github}/arthurMPBBY.github.io/blob/main/src/lib`;
+---
+
+<Base
+  title="Arthur Kadri"
+  description="Estudante da UFABC em busca do primeiro estágio em dados ou mercado financeiro. Projetos que você usa direto na página."
+>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+  <canvas id="scene" aria-hidden="true"></canvas>
+
+  <header class="top">
+    <a href="#inicio" class="top-name">Arthur Kadri</a>
+    <nav aria-label="Principal">
+      <a href="#projetos">Projetos</a>
+      <a href="#contato">Contato</a>
+      <button type="button" id="motion">Pausar movimento</button>
+    </nav>
+  </header>
+
+  <main id="conteudo">
+    <section class="hero" id="inicio" data-stage>
+      <div class="hero-text">
+        <h1>Arthur <br />Kadri</h1>
+        <p>Estudo na UFABC e faço programas para resolver o que me incomoda. Procuro o primeiro estágio em dados ou mercado financeiro.</p>
+        <p class="hint" id="hint">Segure o clique no olho para acender a luz. Role para entrar nele.</p>
+      </div>
+    </section>
+
+    <article class="project" id="projetos" data-stage>
+      <div class="intro">
+        <h2>YAHCW</h2>
+        <p>Encoste o mouse no canto da tela e o Windows mostra tudo de uma vez: janelas abertas, brilho do monitor e saída de som.</p>
+        <a class="button" href={`${github}/YAHCW`}>Ver no GitHub</a>
+      </div>
+      <div class="demo" data-cover>
+        <div class="demo-inner">
+          <Corners />
+          <div class="notes">
+            <p>O difícil não é abrir. É não abrir sem querer. O cursor precisa ficar 180 ms no canto, e o gatilho só rearma depois que ele se afasta. A demonstração usa essa mesma regra.</p>
+            <p>O programa conversa direto com o Windows: DWM para as miniaturas ao vivo, DDC/CI para o brilho físico do monitor e COM para trocar a saída de som. A versão principal é em C#, sem nenhum pacote externo, e estou reescrevendo tudo em <a href={`${github}/YAHCW/tree/blood`}>Blood</a>.</p>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="project" id="livro" data-stage>
+      <div class="intro">
+        <h2>Livro de ofertas</h2>
+        <p>O mecanismo que casa compra e venda numa bolsa. Mande uma ordem e veja quem ela encontra do outro lado.</p>
+        <p class="status">Protótipo, com mercado simulado</p>
+      </div>
+      <div class="demo" data-cover>
+        <div class="demo-inner">
+          <Book />
+          <div class="notes">
+            <p>Ganha quem oferece o melhor preço. No empate, ganha quem chegou antes. Os preços são guardados em centavos inteiros, porque arredondamento em dinheiro vira erro.</p>
+            <p>Um teste manda 20 mil ordens aleatórias e confere que o livro nunca cruza e que nenhuma quantidade some. <a href={`${source}/book.ts`}>Ler o código</a></p>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="project" id="futuros" data-stage>
+      <div class="intro">
+        <h2>Mil futuros</h2>
+        <p>Calculadora de juros mostra uma linha só. Esta sorteia mil caminhos possíveis para o mesmo dinheiro e mostra o tamanho da incerteza.</p>
+        <p class="status">Protótipo, não é recomendação de investimento</p>
+      </div>
+      <div class="demo" data-cover>
+        <div class="demo-inner">
+          <Futures />
+          <div class="notes">
+            <p>Cada caminho é um movimento browniano geométrico em passos mensais, com o aporte no fim do mês. Com volatilidade zero, o resultado bate com a fórmula de juros compostos.</p>
+            <p>O modelo é simples de propósito: não tem inflação, imposto nem quedas bruscas, que existem no mercado de verdade. <a href={`${source}/futures.ts`}>Ler o código</a></p>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <section class="contact" id="contato" data-stage>
+      <div class="contact-text">
+        <h2>Vamos conversar</h2>
+        <p>Estou no 2º período da UFABC e procuro estágio em análise de dados ou mercado financeiro. Programo em Python, C# e C++.</p>
+        <a class="mail" href="mailto:arthurkadri968@gmail.com">arthurkadri968@gmail.com</a>
+        <p class="links">
+          <a href={github}>GitHub</a>
+          <a href="https://www.linkedin.com/in/arthur-kadri-de-oliveira-2586a12b2/">LinkedIn</a>
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    import '../scripts/main.ts';
+  </script>
+</Base>

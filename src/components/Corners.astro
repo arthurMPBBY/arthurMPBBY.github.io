@@ -1,0 +1,46 @@
+---
+const windows = [
+  { id: 'planilha', title: 'Planilha', app: 'gastos-dezembro' },
+  { id: 'musica', title: 'Música', app: 'Tocando agora' },
+  { id: 'codigo', title: 'Editor de código', app: 'OverviewForm.cs' },
+  { id: 'navegador', title: 'Navegador', app: 'Nova aba' },
+];
+---
+
+<div class="desk" data-demo id="desk" role="group" aria-label="Demonstração do YAHCW em uma área de trabalho simulada">
+  <div class="desk-screen">
+    {windows.map((w, i) => (
+      <div class={`win win-${w.id}`} data-window={w.id} style={`z-index:${i + 1}`}>
+        <div class="win-bar">{w.title}<span>{w.app}</span></div>
+        <div class="win-body" aria-hidden="true">
+          {w.id === 'planilha' && Array.from({ length: 40 }, (_, c) => <i style={`opacity:${c % 5 === 0 ? 0.75 : 0.25 + ((c * 7) % 5) / 12}`} />)}
+          {w.id === 'musica' && Array.from({ length: 28 }, (_, c) => <i style={`height:${18 + ((c * 37) % 70)}%`} />)}
+          {w.id === 'codigo' && Array.from({ length: 11 }, (_, c) => <i style={`width:${22 + ((c * 29) % 58)}%;margin-left:${(c % 4) * 6}%`} />)}
+          {w.id === 'navegador' && <><b /><i /><i /><i /></>}
+        </div>
+      </div>
+    ))}
+    <button type="button" class="corner corner-tl" data-corner="top-left" aria-label="Abrir a visão geral pelo canto superior esquerdo"></button>
+    <button type="button" class="corner corner-br" data-corner="bottom-right" aria-label="Abrir a visão geral pelo canto inferior direito"></button>
+    <p class="desk-hint" id="desk-hint">Leve o cursor até um dos cantos acesos e espere um instante.</p>
+
+    <div class="overview" id="overview" hidden>
+      <label class="overview-search">
+        <span class="sr">Filtrar janelas</span>
+        <input type="search" id="overview-filter" placeholder="Filtrar janelas" autocomplete="off" />
+      </label>
+      <div class="overview-windows" id="overview-windows"></div>
+      <div class="overview-controls">
+        <label>Brilho <output id="brightness-value">100%</output>
+          <input type="range" id="brightness" min="20" max="100" value="100" />
+        </label>
+        <fieldset>
+          <legend>Saída de som</legend>
+          <label><input type="radio" name="audio" value="caixas" checked /> Caixas de som</label>
+          <label><input type="radio" name="audio" value="fone" /> Fone de ouvido</label>
+        </fieldset>
+        <button type="button" id="overview-close">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>

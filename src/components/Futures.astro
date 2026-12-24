@@ -1,0 +1,32 @@
+---
+const fields = [
+  { id: 'initial', label: 'Valor inicial', min: 0, max: 50000, step: 500, value: 1000 },
+  { id: 'monthly', label: 'Aporte por mês', min: 0, max: 5000, step: 50, value: 300 },
+  { id: 'years', label: 'Prazo', min: 1, max: 30, step: 1, value: 10 },
+  { id: 'annualReturn', label: 'Retorno médio ao ano', min: 0, max: 25, step: 0.5, value: 10 },
+  { id: 'volatility', label: 'Volatilidade ao ano', min: 0, max: 60, step: 1, value: 20 },
+];
+---
+
+<div class="futures" data-demo id="futures-demo" role="group" aria-label="Simulador de mil futuros">
+  <form class="futures-form" id="futures-form">
+    {fields.map((f) => (
+      <label>
+        <span>{f.label}</span><output id={`${f.id}-out`}></output>
+        <input type="range" id={f.id} min={f.min} max={f.max} step={f.step} value={f.value} />
+      </label>
+    ))}
+    <button type="button" class="button quiet" id="reroll">Sortear outros mil</button>
+  </form>
+  <div class="futures-chart">
+    <canvas id="futures-canvas" role="img" aria-label="Gráfico das trajetórias simuladas. O resumo está no texto abaixo."></canvas>
+    <p class="chart-read" id="chart-read"></p>
+  </div>
+  <dl class="outcomes">
+    <div><dt>Você investe</dt><dd id="out-invested"></dd></div>
+    <div><dt>5% dos casos ficam abaixo de</dt><dd id="out-low"></dd></div>
+    <div><dt>Caso do meio</dt><dd id="out-middle"></dd></div>
+    <div><dt>5% dos casos passam de</dt><dd id="out-high"></dd></div>
+    <div><dt>Chance de terminar no prejuízo</dt><dd id="out-loss"></dd></div>
+  </dl>
+</div>
