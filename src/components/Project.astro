@@ -1,0 +1,30 @@
+---
+interface Props {
+  id: string;
+  /** Uma linha do título por item, para a quebra não mudar enquanto a letra se alarga. */
+  title: string[];
+  text: string;
+  /** Situação do projeto. */
+  status: string;
+  /** Como mexer na cena. Sem `touch`, só aparece para quem tem mouse. */
+  hint: string;
+  touch?: boolean;
+}
+const { id, title, text, status, hint, touch = false } = Astro.props;
+---
+
+<article class="project" id={id} data-stage>
+  <div class="intro">
+    <h2>{title.map((line, i) => <>{i > 0 && <br />}{line}</>)}</h2>
+    <p>{text}</p>
+    <slot name="action" />
+    <p class="status">{status}</p>
+    <p class:list={['hint', { touch }]}>{hint}</p>
+  </div>
+  <div class="demo" data-cover>
+    <div class="demo-inner">
+      <slot />
+      <div class="notes"><slot name="notes" /></div>
+    </div>
+  </div>
+</article>

@@ -19,8 +19,8 @@ const fields = [
     <button type="button" class="button quiet" id="reroll">Sortear outros mil</button>
   </form>
   <div class="futures-chart">
-    <canvas id="futures-canvas" role="img" aria-label="Gráfico das trajetórias simuladas. O resumo está no texto abaixo."></canvas>
-    <p class="chart-read" id="chart-read"></p>
+    <canvas id="futures-canvas" tabindex="0" role="img" aria-label="Gráfico das trajetórias simuladas. Use as setas para ler cada mês." aria-describedby="chart-read"></canvas>
+    <p class="chart-read" id="chart-read" aria-live="polite"></p>
   </div>
   <dl class="outcomes">
     <div><dt>Você investe</dt><dd id="out-invested"></dd></div>

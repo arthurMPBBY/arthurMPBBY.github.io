@@ -1,0 +1,35 @@
+---
+import { LONG, SHORT } from '../lib/strategy.ts';
+---
+
+<div class="luck" data-demo id="luck-demo" role="group" aria-label="Teste de uma regra de compra e venda de dólar">
+  <form class="luck-form" id="luck-form">
+    <label>
+      <span>Média curta</span><output id="short-out"></output>
+      <input type="range" id="short" min={SHORT.min} max={SHORT.max} value="4" />
+    </label>
+    <label>
+      <span>Média longa</span><output id="long-out"></output>
+      <input type="range" id="long" min={LONG.min} max={LONG.max} value="20" />
+    </label>
+    <p id="luck-rule"></p>
+    <button type="button" class="button quiet" id="find-best">Achar a melhor até 2015</button>
+  </form>
+  <div class="luck-chart">
+    <dl class="versus small">
+      <div><dt><i class="key accent"></i>Sua regra</dt><dd id="luck-mine"></dd></div>
+      <div><dt><i class="key"></i>CDI</dt><dd id="luck-cash"></dd></div>
+      <div><dt><i class="key faint"></i>Dólar parado</dt><dd id="luck-dollar"></dd></div>
+    </dl>
+    <canvas id="luck-canvas" tabindex="0" role="img" aria-label="Gráfico de quanto valeriam mil reais investidos em 2005. Use as setas para ler cada data." aria-describedby="luck-read"></canvas>
+    <p class="chart-read" id="luck-read" aria-live="polite"></p>
+  </div>
+  <div class="luck-verdict" aria-live="polite">
+    <p class="verdict" id="luck-title"></p>
+    <p id="luck-text"></p>
+  </div>
+  <div class="luck-odds">
+    <p class="chart-title">A mesma regra em mil dólares embaralhados</p>
+    <canvas id="odds-canvas" role="img" aria-label="Distribuição dos resultados em mil séries embaralhadas. O resumo está no texto ao lado."></canvas>
+  </div>
+</div>

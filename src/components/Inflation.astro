@@ -1,0 +1,44 @@
+---
+import { BASKETS, GROUP_NAMES } from '../data/baskets.ts';
+---
+
+<div class="basket" data-demo id="basket-demo" role="group" aria-label="Calculadora da sua inflação">
+  <form class="basket-form" id="basket-form">
+    <fieldset class="choices">
+      <legend>Comece por uma cesta e ajuste os gastos</legend>
+      {BASKETS.map((basket, i) => (
+        <label><input type="radio" name="basket" value={basket.id} checked={i === 0} /><span>{basket.name}</span></label>
+      ))}
+    </fieldset>
+    <table>
+      <thead>
+        <tr><th scope="col">Gasto por mês</th><td></td><td></td><th scope="col">Subiu</th><th scope="col">Efeito, em pontos</th></tr>
+      </thead>
+      <tbody>
+        {GROUP_NAMES.map((name, i) => (
+          <tr>
+            <th scope="row"><label for={`spend-${i}`}>{name}</label></th>
+            <td class="spend"><input type="range" id={`spend-${i}`} min="0" max="2000" step="10" /></td>
+            <td class="amount" id={`amount-${i}`}></td>
+            <td class="rise" id={`rise-${i}`}></td>
+            <td class="effect"><span class="effect-bar"><i id={`bar-${i}`}></i></span><span id={`effect-${i}`}></span></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </form>
+  <div class="basket-result">
+    <fieldset class="choices" id="basket-period">
+      <legend class="sr">Período</legend>
+      <label><input type="radio" name="period" value="12" checked /><span>12 meses</span></label>
+      <label><input type="radio" name="period" value="all" /><span>Desde 2020</span></label>
+    </fieldset>
+    <dl class="versus">
+      <div><dt><i class="key accent"></i>Sua inflação</dt><dd id="basket-yours"></dd></div>
+      <div><dt><i class="key"></i>IPCA oficial</dt><dd id="basket-official"></dd></div>
+    </dl>
+    <p class="basket-story" id="basket-story"></p>
+    <canvas id="basket-canvas" tabindex="0" role="img" aria-label="Gráfico da sua inflação e do IPCA mês a mês. Use as setas para ler cada mês." aria-describedby="basket-read"></canvas>
+    <p class="chart-read" id="basket-read" aria-live="polite"></p>
+  </div>
+</div>

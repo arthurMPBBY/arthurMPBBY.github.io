@@ -1,133 +1,127 @@
-import {
-  AdditiveBlending,
-  BufferGeometry,
-  Color,
-  Euler,
-  Float32BufferAttribute,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  Matrix3,
-  Matrix4,
-  Mesh,
-  PerspectiveCamera,
-  Scene,
-  ShaderMaterial,
-  SphereGeometry,
-  Vector3,
-  WebGLRenderer,
-} from 'three';
-import { createRandom } from '../lib/random.ts';
-import { corneaFragment, corneaVertex, threadFragment, threadVertex } from './threads.glsl.ts';
+import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { createCornea, createCorneaUniforms } from './cornea.ts';
+import { Director, FOV, type Pointer } from './director.ts';
+import { clamp, smooth } from './math.ts';
+import { PageMirror } from './mirror.ts';
+import { createShadowTarget, Post } from './post.ts';
+import { Ripple } from './ripple.ts';
+import { TRANSITIONS } from './shapes.glsl.ts';
+import { createThreads, createUniforms } from './threads.ts';
 
-const FAR = -9;
-const FOV = 38;
-/** Em monitor de 180 Hz não vale a pena desenhar todos os quadros. */
-const MIN_FRAME_MS = 1000 / 75;
-const PUPIL_REST = 0.3;
-const PUPIL_LIT = 0.14;
+/** Em monitor rápido não vale a pena desenhar todos os quadros: 240 Hz vira 60, 144 Hz vira 72. */
+const MIN_FRAME_MS = 12.8;
+const GROUND: [number, number, number] = [6 / 255, 8 / 255, 10 / 255];
+/**
+ * Do mais bonito ao mais leve. Se a máquina não acompanha, desce um degrau.
+ * Fios finos pontilham em tela pequena, então a cena é desenhada maior que a tela (detail) e
+ * reduzida depois, até o teto de pixels do degrau.
+ */
+const QUALITY = [
+  { pixels: 3.7e6, detail: 1.5, threads: 1, taps: 44 },
+  { pixels: 2.2e6, detail: 1.25, threads: 1, taps: 30 },
+  { pixels: 1.3e6, detail: 1, threads: 0.75, taps: 22 },
+  { pixels: 0.7e6, detail: 1, threads: 0.5, taps: 14 },
+];
 
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (a: number, b: number, v: number) => {
-  const t = clamp((v - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-/** Aproximação que não depende da taxa de quadros. */
-const follow = (current: number, target: number, rate: number, dt: number) => mix(current, target, 1 - Math.exp(-rate * dt));
+export interface SceneOptions {
+  canvas: HTMLCanvasElement;
+  /** Uma por forma, na ordem da página. */
+  sections: HTMLElement[];
+  /** Blocos que ficam na frente da cena. */
+  covers: HTMLElement[];
+  /** Títulos que o olho reflete. */
+  titles: HTMLElement[];
+  motion: boolean;
+  /** A máquina não dá conta nem do degrau mais leve. */
+  onTooSlow(): void;
+}
 
 export interface SceneHandle {
   setMotion(on: boolean): void;
 }
 
-export function startScene(canvas: HTMLCanvasElement, sections: HTMLElement[], covers: HTMLElement[], motionOn: boolean): SceneHandle {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setClearColor(new Color('#06080a'));
+/**
+ * Degrau de partida pelo nome da placa. Vídeo integrado começa leve, para a primeira impressão
+ * não ser um engasgo; placa dedicada começa no máximo.
+ */
+function firstLevel(renderer: WebGLRenderer, small: boolean): number {
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  if (small || /mali|adreno|powervr/i.test(name)) return 2;
+  if (/geforce|nvidia|rtx|radeon (rx|pro)|\barc\b/i.test(name)) return 0;
+  return /intel|radeon|vega/i.test(name) ? 2 : 1;
+}
+
+export async function startScene({ canvas, sections, covers, titles, ...options }: SceneOptions): Promise<SceneHandle> {
+  const renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
   renderer.debug.checkShaderErrors = import.meta.env.DEV;
+  renderer.autoClear = false;
+  // Alfa 1 quer dizer "longe do foco" para o passe da lente.
+  renderer.setClearColor(0x000000, 1);
+
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
-  const threadCount = small ? 4200 : 8500;
-  const geometry = createThreads(threadCount, small ? 44 : 64);
+  const total = small ? 6900 : 9000;
+  const uniforms = createUniforms();
+  const threads = createThreads(total, small ? 48 : 68, uniforms);
+  const ripple = new Ripple();
+  const mirror = new PageMirror(titles);
+  const post = new Post(renderer, GROUND);
+  const shadow = createShadowTarget(1024);
+  uniforms.uShadowMap.value = shadow.depthTexture;
+  uniforms.uRipple.value = ripple.texture;
 
-  const uniforms = {
-    uTime: { value: 0 },
-    uPupil: { value: PUPIL_REST },
-    uMix: { value: 0 },
-    uFrom: { value: 0 },
-    uTo: { value: 1 },
-    uFit: { value: 1 },
-    uWide: { value: 1 },
-    uPulse: { value: 9 },
-    uPixel: { value: 0.001 },
-    uDim: { value: 1 },
-    uLight: { value: 1 },
-    uPush: { value: 0 },
-    uGaze: { value: new Matrix3() },
-    uPointer: { value: new Vector3(99, 99, 0) },
-    uLamp: { value: new Vector3() },
-    uFarOrigin: { value: new Vector3(0, 0, FAR) },
-  };
-  const threads = new Mesh(geometry, new ShaderMaterial({ vertexShader: threadVertex, fragmentShader: threadFragment, uniforms, side: 2 }));
-  threads.frustumCulled = false;
-
-  const corneaUniforms = { uLampDir: { value: new Vector3() }, uAlpha: { value: 1 } };
-  const cornea = new Mesh(
-    new SphereGeometry(2.95, 64, 32, 0, Math.PI * 2, 0, 0.94).rotateX(Math.PI / 2),
-    new ShaderMaterial({
-      vertexShader: corneaVertex,
-      fragmentShader: corneaFragment,
-      uniforms: corneaUniforms,
-      blending: AdditiveBlending,
-      transparent: true,
-      depthWrite: false,
-      depthTest: false,
-    }),
-  );
-  const scene = new Scene();
-  scene.add(threads, cornea);
+  const corneaUniforms = createCorneaUniforms(mirror.texture);
+  corneaUniforms.uEcho.value = post.echoTarget.texture;
+  const cornea = createCornea(corneaUniforms);
+  const scene = new Scene().add(threads.ribbons, cornea);
+  const shadowScene = new Scene().add(threads.wires);
   const camera = new PerspectiveCamera(FOV, 1, 0.05, 60);
+  const director = new Director(camera, uniforms, cornea, corneaUniforms, ripple);
+  const pointer: Pointer = { x: 0.2, y: 0.1, seen: false, down: false, lastMove: -9999, overLink: false };
 
-  let motion = motionOn;
+  let motion = options.motion;
   let width = 0;
   let height = 0;
-  let ratio = Math.min(window.devicePixelRatio, small ? 1.75 : 2);
+  let level = firstLevel(renderer, small);
   let frame = 0;
   let last = 0;
   let slowFrames = 0;
   let timedFrames = 0;
-
-  const pointer = { x: 0.25, y: 0.2, seen: false, down: false, lastMove: -9999 };
-  const eased = { x: 0.25, y: 0.2, push: 0, light: 1, stage: 0 };
-  const pupil = { value: PUPIL_REST, speed: 0 };
-  const glance = { x: 0, y: 0, next: 0 };
+  let timed = 0;
+  let stale = true;
 
   function resize() {
     width = window.innerWidth;
     // No celular a barra do navegador muda innerHeight; a altura do canvas não muda.
     height = canvas.clientHeight || window.innerHeight;
-    renderer.setPixelRatio(ratio);
+    const quality = QUALITY[level]!;
+    const density = Math.min(Math.max(window.devicePixelRatio, quality.detail), Math.sqrt(quality.pixels / (width * height)));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, density));
     renderer.setSize(width, height, false);
+    threads.setCount(Math.round(total * quality.threads));
+    post.taps = quality.taps;
+    post.resize(Math.round(width * density), Math.round(height * density));
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    const visible = 2 * Math.tan((FOV * Math.PI) / 360);
-    uniforms.uPixel.value = visible / (height * ratio);
-    uniforms.uWide.value = clamp((camera.aspect - 0.9) / 0.6);
-    uniforms.uFit.value = clamp((visible * 9 * camera.aspect) / 8.6, 0.42, 1);
+    director.resize(height * density);
+    stale = true;
     wake();
   }
 
-  /** 0 é o olho; cada seção seguinte soma 1 enquanto entra na tela. */
   function readStage(): number {
-    const first = sections[1]!.getBoundingClientRect().top;
-    const start = sections[1]!.offsetTop;
-    let stage = clamp(1 - first / start);
-    for (let i = 2; i < sections.length; i++) stage += clamp(1 - sections[i]!.getBoundingClientRect().top / height);
+    const first = sections[1]!;
+    let stage = clamp(1 - first.getBoundingClientRect().top / first.offsetTop);
+    for (const section of sections.slice(2)) stage += clamp(1 - section.getBoundingClientRect().top / height);
     return stage;
   }
 
-  function isCovered(): boolean {
-    return covers.some((cover) => {
+  /** Fração da tela coberta por uma demonstração. */
+  function readCover(): number {
+    return covers.reduce((most, cover) => {
       const box = cover.getBoundingClientRect();
-      return box.top <= 0 && box.bottom >= height;
-    });
+      return Math.max(most, (Math.min(box.bottom, height) - Math.max(box.top, 0)) / height);
+    }, 0);
   }
 
   function wake() {
@@ -137,130 +131,58 @@ export function startScene(canvas: HTMLCanvasElement, sections: HTMLElement[], c
   function tick(now: number) {
     frame = 0;
     const elapsed = now - last;
-    if (elapsed < MIN_FRAME_MS - 1.5) {
+    if (elapsed < MIN_FRAME_MS) {
       wake();
       return;
     }
     last = now;
-    const dt = Math.min(elapsed / 1000, 0.05);
-    if (!isCovered()) {
-      update(dt, now, Math.min(elapsed / 1000, 1));
-      renderer.render(scene, camera);
+    const covered = readCover();
+    const stage = readStage();
+    // Atrás de uma demonstração o último quadro, já desfocado, fica parado: custo zero.
+    const resting = covered > 0.995 && director.look.veil > 0.99 && Math.abs(director.stage - stage) < 0.01 && !stale;
+    if (!resting) {
+      director.update({ now, dt: Math.min(elapsed / 1000, 0.05), real: Math.min(elapsed / 1000, 1), motion, stage, veil: smooth(0.1, 0.72, covered) }, pointer);
+      draw();
+      // Parada, a cena só desenha uma vez, e o olho reflete o quadro anterior: o segundo acerta o reflexo.
+      if (!motion) draw();
+      stale = false;
       if (motion) adapt(elapsed);
     }
-    if (motion || Math.abs(readStage() - eased.stage) > 0.0005) wake();
+    if (motion) wake();
   }
 
-  /** Se a máquina não acompanha, baixa a resolução e depois a quantidade de fios. */
+  function draw() {
+    threads.show(director.transition);
+    if (cornea.visible) mirror.update(width, height);
+    renderer.setRenderTarget(shadow);
+    renderer.clear(true, true, false);
+    renderer.render(shadowScene, camera);
+    renderer.setRenderTarget(post.scene);
+    renderer.clear(true, true, false);
+    renderer.render(scene, camera);
+    post.render(renderer, director.look);
+  }
+
   function adapt(elapsed: number) {
     // Aba sem foco pode ser desacelerada pelo navegador; isso não diz nada sobre a máquina.
     if (elapsed > 250 || !document.hasFocus()) return;
     timedFrames++;
+    timed += elapsed;
     if (elapsed > 24) slowFrames++;
-    if (timedFrames < 90) return;
-    if (slowFrames > 45) {
-      if (ratio > 1) {
-        ratio = Math.max(1, ratio - 0.5);
+    if (timedFrames < 30) return;
+    const lightest = QUALITY.length - 1;
+    if (slowFrames > 15) {
+      const mean = timed / timedFrames;
+      if (level < lightest) {
+        level = Math.min(lightest, level + (mean > 55 ? 2 : 1));
         resize();
-      } else if (geometry.instanceCount > 2500) {
-        geometry.instanceCount = Math.round(geometry.instanceCount * 0.7);
+      } else if (mean > 60) {
+        options.onTooSlow();
       }
     }
     timedFrames = 0;
     slowFrames = 0;
-  }
-
-  /** `dt` é limitado para a mola não explodir; `real` deixa a rolagem alcançar a página após uma pausa. */
-  function update(dt: number, now: number, real: number) {
-    if (motion) uniforms.uTime.value += dt;
-    eased.stage = motion ? follow(eased.stage, readStage(), 9, real) : readStage();
-    const stage = eased.stage;
-    const dive = clamp(stage);
-    const wide = clamp((camera.aspect - 0.7) / 0.8);
-
-    // Sem cursor por perto, o olho procura sozinho.
-    if (motion && now > glance.next) {
-      glance.x = (Math.random() - 0.5) * 0.9;
-      glance.y = (Math.random() - 0.5) * 0.6;
-      glance.next = now + 1400 + Math.random() * 2600;
-    }
-    const idle = !pointer.seen || now - pointer.lastMove > 5000;
-    const targetX = motion ? (idle ? glance.x : pointer.x) : 0.25;
-    const targetY = motion ? (idle ? glance.y : pointer.y) : 0.2;
-    eased.x = follow(eased.x, targetX, 7, dt);
-    eased.y = follow(eased.y, targetY, 7, dt);
-
-    // Mola da pupila: fecha rápido com luz, abre com um pequeno balanço.
-    const lit = pointer.down && motion;
-    const breath = motion ? 0.012 * Math.sin(now * 0.0011) + 0.006 * Math.sin(now * 0.0031) : 0;
-    const goal = mix(lit ? PUPIL_LIT : PUPIL_REST + breath, 0.66, smooth(0.08, 0.5, dive) * (1 - smooth(3.0, 3.6, stage)));
-    if (motion) {
-      pupil.speed += ((goal - pupil.value) * (lit ? 130 : 48) - pupil.speed * (lit ? 17 : 8.5)) * dt;
-      pupil.value = clamp(pupil.value + pupil.speed * dt, 0.09, 0.8);
-    } else {
-      pupil.value = goal;
-    }
-    uniforms.uPupil.value = pupil.value;
-    eased.light = follow(eased.light, lit ? 2.1 : 1, lit ? 10 : 4, dt);
-    uniforms.uLight.value = eased.light * 1.15;
-    uniforms.uPulse.value += dt;
-
-    // Forma atual e próxima.
-    const index = Math.min(Math.floor(stage), sections.length - 2);
-    const local = stage - index;
-    uniforms.uFrom.value = index;
-    uniforms.uTo.value = index + 1;
-    uniforms.uMix.value = index === 0 ? smooth(0.5, 0.96, local) : smooth(0.12, 0.95, local);
-
-    // Câmera: de frente para o olho, por dentro da pupila, e depois diante das formas.
-    const side = mix(0, -1.15, wide);
-    const lift = mix(-0.55, 0, wide);
-    const start = mix(8.2, 5.7, wide);
-    const last_ = smooth(3.05, 4, stage);
-    camera.position.set(
-      side * (1 - smooth(0, 0.42, dive)) - last_ * mix(0, 1.35, wide) + eased.x * 0.22 * smooth(0.7, 1, dive),
-      lift * (1 - smooth(0, 0.42, dive)) + eased.y * 0.16 * smooth(0.7, 1, dive) + hump(stage, 2) * 1.5,
-      mix(start, 0, smooth(0.02, 0.72, dive)) + last_ * (FAR + mix(8.6, 6.4, wide)),
-    );
-    camera.rotation.set(-hump(stage, 2) * 0.24, 0, 0);
-
-    const inFinal = stage > 2.5;
-    const turn = inFinal ? 0.5 : 0.36;
-    const pitch = -eased.y * 0.26 + (inFinal ? 0.1 : 0);
-    const yaw = eased.x * turn + (inFinal ? -0.28 * wide : 0);
-    const rotation = new Matrix4().makeRotationFromEuler(new Euler(pitch, yaw, 0));
-    uniforms.uGaze.value.setFromMatrix4(rotation);
-
-    // Cursor projetado no plano onde está a forma.
-    const planeZ = dive < 0.6 ? 0.15 : FAR;
-    const distance = Math.max(camera.position.z - planeZ, 0.2);
-    const halfHeight = Math.tan((FOV * Math.PI) / 360) * distance;
-    uniforms.uPointer.value.set(
-      camera.position.x + pointer.x * halfHeight * camera.aspect,
-      camera.position.y + pointer.y * halfHeight,
-      planeZ,
-    );
-    eased.push = follow(eased.push, motion && pointer.seen && now - pointer.lastMove < 900 ? 1 : 0, 6, dt);
-    uniforms.uPush.value = eased.push;
-
-    const lampX = camera.position.x + (idle ? eased.x : pointer.x) * halfHeight * camera.aspect * 0.9;
-    const lampY = camera.position.y + (idle ? eased.y : pointer.y) * halfHeight * 0.9 + 0.7;
-    const lamp = uniforms.uLamp.value;
-    const lampGoal = new Vector3(lampX, lampY, planeZ + 2.3);
-    if (motion && lamp.lengthSq() > 0) lamp.lerp(lampGoal, 1 - Math.exp(-6 * dt));
-    else lamp.copy(lampGoal);
-
-    cornea.visible = dive < 0.4 || stage > 3.5;
-    corneaUniforms.uAlpha.value = dive < 0.4 ? 1 - smooth(0.04, 0.3, dive) : smooth(3.6, 4, stage);
-    const center = new Vector3(0, 0, stage > 3.5 ? FAR : 0);
-    cornea.position.copy(new Vector3(0, 0, -1.55).applyMatrix4(rotation).add(center));
-    cornea.rotation.setFromRotationMatrix(rotation);
-    corneaUniforms.uLampDir.value.set(-0.42 + eased.x * 0.12, 0.62 + eased.y * 0.1, 0.72).normalize();
-  }
-
-  /** Vale 1 na etapa pedida e cai a 0 nas vizinhas. */
-  function hump(stage: number, at: number) {
-    return smooth(at - 1, at, stage) * (1 - smooth(at, at + 1, stage));
+    timed = 0;
   }
 
   function onMove(event: PointerEvent) {
@@ -273,10 +195,14 @@ export function startScene(canvas: HTMLCanvasElement, sections: HTMLElement[], c
     onMove(event);
     if ((event.target as Element).closest('a, button, input, [data-demo]')) return;
     pointer.down = true;
-    uniforms.uPulse.value = 0;
+    if (motion) director.drop(pointer, performance.now());
   }
   const onUp = () => {
     pointer.down = false;
+  };
+  const onScroll = () => {
+    if (!motion) stale = true;
+    wake();
   };
 
   window.addEventListener('pointermove', onMove, { passive: true });
@@ -284,7 +210,10 @@ export function startScene(canvas: HTMLCanvasElement, sections: HTMLElement[], c
   window.addEventListener('pointerup', onUp);
   window.addEventListener('pointercancel', onUp);
   window.addEventListener('blur', onUp);
-  window.addEventListener('scroll', wake, { passive: true });
+  window.addEventListener('pointerover', (event) => {
+    pointer.overLink = event.pointerType === 'mouse' && !!(event.target as Element).closest('a, button');
+  });
+  window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', wake);
   canvas.addEventListener('webglcontextlost', (event) => {
@@ -292,37 +221,79 @@ export function startScene(canvas: HTMLCanvasElement, sections: HTMLElement[], c
     cancelAnimationFrame(frame);
     frame = 0;
   });
-  canvas.addEventListener('webglcontextrestored', wake);
+  canvas.addEventListener('webglcontextrestored', resize);
 
-  eased.stage = readStage();
+  // Compilar em segundo plano evita travar a página no carregamento.
+  const prepare = (transition: number) => {
+    threads.show(transition);
+    renderer.setRenderTarget(shadow);
+    const shadowReady = renderer.compileAsync(shadowScene, camera);
+    renderer.setRenderTarget(post.scene);
+    const sceneReady = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(null);
+    return Promise.all([shadowReady, sceneReady]);
+  };
+  director.stage = readStage();
+  const first = Math.min(Math.floor(director.stage), TRANSITIONS - 1);
+  await prepare(first);
   resize();
+  for (let i = 0; i < TRANSITIONS; i++) if (i !== first) void prepare(i);
+
+  if (import.meta.env.DEV) {
+    // Só no desenvolvimento: desenha um instante qualquer, para comparar quadros.
+    Object.assign(window, {
+      __scene: {
+        still(shot: { stage: number; veil?: number; x?: number; y?: number; seen?: boolean; down?: boolean; steps?: number; time?: number }) {
+          cancelAnimationFrame(frame);
+          frame = -1;
+          Object.assign(pointer, { x: shot.x ?? 0.2, y: shot.y ?? 0.1, seen: shot.seen ?? true, down: shot.down ?? false });
+          if (shot.time !== undefined) uniforms.uTime.value = shot.time;
+          for (let i = 0; i < (shot.steps ?? 150); i++) {
+            const now = performance.now();
+            pointer.lastMove = now;
+            director.update({ now, dt: 1 / 60, real: 1 / 60, motion, stage: shot.stage, veil: shot.veil ?? 0 }, pointer);
+          }
+          draw();
+          draw();
+        },
+        /** Tempo de placa de vídeo por quadro, em milissegundos. */
+        async measure(frames = 40, part = 'all') {
+          const parts: Record<string, () => void> = {
+            all: draw,
+            shadow: () => { renderer.setRenderTarget(shadow); renderer.clear(true, true, false); renderer.render(shadowScene, camera); },
+            scene: () => { renderer.setRenderTarget(post.scene); renderer.clear(true, true, false); renderer.render(scene, camera); },
+            post: () => post.render(renderer, director.look),
+          };
+          const gl = renderer.getContext() as WebGL2RenderingContext;
+          const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+          if (!timer) return null;
+          const query = gl.createQuery()!;
+          gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
+          for (let i = 0; i < frames; i++) parts[part]!();
+          gl.endQuery(timer.TIME_ELAPSED_EXT);
+          while (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) await new Promise((done) => setTimeout(done, 5));
+          return gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6 / frames;
+        },
+        /** Quantos valores do último quadro não são números. */
+        broken(): number {
+          const { width: w, height: h } = post.echoTarget;
+          const pixels = new Uint16Array(w * h * 4);
+          renderer.readRenderTargetPixels(post.echoTarget, 0, 0, w, h, pixels);
+          return pixels.reduce((count, bits) => count + ((bits & 0x7c00) === 0x7c00 ? 1 : 0), 0);
+        },
+        setLevel(value: number) {
+          level = value;
+          resize();
+        },
+      },
+    });
+  }
+
   return {
     setMotion(on) {
       motion = on;
+      stale = true;
       wake();
     },
   };
-}
-
-function createThreads(count: number, segments: number): InstancedBufferGeometry {
-  const base = new BufferGeometry();
-  const positions: number[] = [];
-  const indices: number[] = [];
-  for (let i = 0; i <= segments; i++) {
-    positions.push(i / segments, -1, 0, i / segments, 1, 0);
-    if (i < segments) {
-      const at = i * 2;
-      indices.push(at, at + 1, at + 2, at + 1, at + 3, at + 2);
-    }
-  }
-  base.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  const geometry = new InstancedBufferGeometry();
-  geometry.setAttribute('position', base.getAttribute('position'));
-  geometry.setIndex(indices);
-  const random = createRandom(20261224);
-  const seeds = new Float32Array(count * 4);
-  for (let i = 0; i < seeds.length; i++) seeds[i] = random();
-  geometry.setAttribute('aSeed', new InstancedBufferAttribute(seeds, 4));
-  geometry.instanceCount = count;
-  return geometry;
 }

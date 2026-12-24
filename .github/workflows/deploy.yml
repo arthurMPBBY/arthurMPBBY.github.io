@@ -3,6 +3,9 @@ name: Publicar site
 on:
   push:
     branches: [main]
+  schedule:
+    # Todo dia 13, quando o IPCA do mês anterior já saiu.
+    - cron: '0 15 13 * *'
   workflow_dispatch:
 
 permissions:
@@ -24,6 +27,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Se o IBGE ou o Banco Central não responderem, valem os dados guardados no repositório.
+      - run: npm run data
+        continue-on-error: true
       - run: npm test
       - run: npm run check
       - run: npm run build
