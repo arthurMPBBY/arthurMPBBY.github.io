@@ -110,7 +110,8 @@ vec3 iris(float t, vec4 s) {
     u = 0.04 + 0.12 * s.y + (0.96 - 0.12 * s.y) * t;
     float cell = bundleAt(s.x);
     float id = mod(floor(cell), BUNDLES);
-    float toWidth = TAU / bundleSlope(s.x);
+    float slope = bundleSlope(s.x);
+    float toWidth = TAU / slope;
     float toCenter = (0.5 + 0.3 * (hash(id) - 0.5) - fract(cell)) * toWidth;
     float knotA = 0.29 + 0.11 * hash(id + 3.0);
     float knotB = 0.60 + 0.20 * hash(id + 7.0);
@@ -118,8 +119,9 @@ vec3 iris(float t, vec4 s) {
     tight = max(tight, 0.82 * step(0.28, hash(id + 13.0)) * bump(u, knotB, 0.07 + 0.09 * hash(id + 17.0)));
     a += toCenter * tight;
     layer = 0.02 + 0.24 * s.y * (1.0 - 0.45 * tight);
-    if (s.z < 0.20) {
-      // Alguns trocam de feixe no caminho e passam por cima dos outros.
+    if (s.z < 0.20 && slope > 50.0) {
+      // Alguns trocam de feixe no caminho e passam por cima dos outros. Só onde os feixes são
+      // estreitos: nos largos a travessia sai quase de lado e vira um risco escuro.
       float cross_ = smoothstep(knotA, knotB, u);
       a += (s.z < 0.10 ? 1.0 : -1.0) * cross_ * toWidth;
       layer += 0.13 * sin(cross_ * PI);
